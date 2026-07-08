@@ -1,0 +1,22 @@
+{
+  "blueprint_id": "bp-sentinelone-deployment-demo",
+  "policy_name": "SentinelOne EDR Deployment",
+  "device_group": "macOS-managed",
+  "rollout_stage": "ring1",
+  "description": "Silent deployment of SentinelOne EDR agent via MDM. Installs pkg, applies TCC privacy preferences to allow full disk access without user prompt.",
+  "settings": {
+    "pkg_url": "https://internal-repo/sentinelone/agent.pkg",
+    "tcc_profiles": [
+      {
+        "identifier": "com.sentinelone.agent",
+        "code_requirement": "identifier com.sentinelone.agent",
+        "services": {
+          "SystemPolicyAllFiles": true
+        }
+      }
+    ],
+    "silent_install": true,
+    "reboot_required": false
+  },
+  "tags": ["security", "edr", "sentinelone"]
+}

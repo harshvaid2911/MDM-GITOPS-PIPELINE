@@ -1,0 +1,15 @@
+{
+  "group_id": "grp-security-baseline-demo",
+  "policy_name": "Security Baseline Policy",
+  "device_group": "all-managed",
+  "rollout_stage": "pilot",
+  "description": "Baseline security policy applied to all managed devices. Enforces screen lock, password policy, and firewall settings.",
+  "settings": {
+    "screen_lock_timeout_minutes": 5,
+    "password_min_length": 12,
+    "password_require_complexity": true,
+    "firewall_enabled": true,
+    "automatic_updates_enabled": true
+  },
+  "tags": ["security", "baseline", "compliance"]
+}

@@ -1,0 +1,14 @@
+{
+  "blueprint_id": "bp-filevault-enforcement-demo",
+  "policy_name": "FileVault Enforcement",
+  "device_group": "macOS-managed",
+  "rollout_stage": "pilot",
+  "description": "Enforces FileVault full-disk encryption on all managed macOS devices. Silent enablement with escrow key stored in Kandji.",
+  "settings": {
+    "filevault_enabled": true,
+    "escrow_key": "kandji_managed",
+    "defer_enablement": false,
+    "show_recovery_key": false
+  },
+  "tags": ["security", "encryption", "compliance"]
+}

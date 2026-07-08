@@ -1,0 +1,57 @@
+---
+# MDM Config Push — calls JumpCloud or Kandji API based on mdm_platform variable
+
+- name: Load platform config
+  include_vars:
+    file: "../../group_vars/{{ mdm_platform }}.yml"
+
+- name: Load device inventory for stage
+  set_fact:
+    target_devices: "{{ lookup('file', 'inventory/{{ rollout_stage }}.yml') | from_yaml }}"
+
+- name: Push config to JumpCloud
+  when: mdm_platform == "jumpcloud"
+  uri:
+    url: "https://console.jumpcloud.com/api/v2/systemgroups/{{ item.group_id }}/members"
+    method: POST
+    headers:
+      x-api-key: "{{ jumpcloud_api_key }}"
+      Content-Type: "application/json"
+    body_format: json
+    body:
+      op: "add"
+      type: "system"
+      id: "{{ item.device_id }}"
+    status_code: [200, 204]
+  loop: "{{ target_devices.devices }}"
+  register: jumpcloud_results
+  when: not dry_run
+
+- name: Push blueprint to Kandji
+  when: mdm_platform == "kandji"
+  uri:
+    url: "https://{{ kandji_subdomain }}.api.kandji.io/api/v1/devices/{{ item.device_id }}/action/reinstallprofile"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ kandji_api_token }}"
+      Content-Type: "application/json"
+    body_format: json
+    body:
+      blueprint_id: "{{ item.blueprint_id }}"
+    status_code: [200, 202]
+  loop: "{{ target_devices.devices }}"
+  register: kandji_results
+  when: not dry_run
+
+- name: Log results (structured JSON)
+  include_tasks: ../../logging/tasks/main.yml
+  vars:
+    results: "{{ kandji_results if mdm_platform == 'kandji' else jumpcloud_results }}"
+    platform: "{{ mdm_platform }}"
+    stage: "{{ rollout_stage }}"
+    run_id: "{{ pipeline_run_id }}"
+
+- name: Dry run summary
+  when: dry_run
+  debug:
+    msg: "DRY RUN — would push to {{ target_devices.devices | length }} devices on {{ mdm_platform }} (stage: {{ rollout_stage }})"

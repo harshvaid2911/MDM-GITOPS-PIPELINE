@@ -1,0 +1,39 @@
+---
+# Structured JSON logging for every MDM action
+
+- name: Ensure log directory exists
+  file:
+    path: "{{ playbook_dir }}/logs"
+    state: directory
+    mode: '0755'
+
+- name: Build log entries for each device
+  set_fact:
+    log_entries: >-
+      {{
+        log_entries | default([]) + [{
+          'timestamp': ansible_date_time.iso8601,
+          'pipeline_run_id': run_id,
+          'device_id': item.item.device_id,
+          'device_group': stage,
+          'platform': platform,
+          'action': 'config_push',
+          'status': 'success' if item.status in [200, 202, 204] else 'failed',
+          'http_status': item.status | default('N/A'),
+          'failure_reason': item.msg | default(None) if item.status not in [200, 202, 204] else None,
+          'duration_ms': item.elapsed | default(0) * 1000
+        }]
+      }}
+  loop: "{{ results.results | default([]) }}"
+
+- name: Write structured JSON log
+  copy:
+    content: "{{ log_entries | to_nice_json }}"
+    dest: "{{ playbook_dir }}/logs/{{ run_id }}-{{ stage }}.json"
+
+- name: Print deployment summary
+  debug:
+    msg: >
+      Run {{ run_id }} | Stage: {{ stage }} | Platform: {{ platform }} |
+      Success: {{ log_entries | selectattr('status', 'eq', 'success') | list | length }} /
+      {{ log_entries | length }} devices

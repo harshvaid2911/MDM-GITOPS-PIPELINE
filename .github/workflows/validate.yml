@@ -1,0 +1,61 @@
+name: Validate MDM Config
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'configs/**'
+      - 'ansible/**'
+      - 'scripts/**'
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    name: Validate and dry-run MDM config changes
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          pip install ansible requests python-dotenv jsonschema pyyaml
+
+      - name: Lint Ansible playbooks
+        run: |
+          ansible-lint ansible/roles/mdm_push/tasks/main.yml
+
+      - name: Validate JumpCloud configs
+        run: |
+          python scripts/validate_config.py \
+            --platform jumpcloud \
+            --config-dir configs/jumpcloud \
+            --dry-run
+
+      - name: Validate Kandji configs
+        run: |
+          python scripts/validate_config.py \
+            --platform kandji \
+            --config-dir configs/kandji \
+            --dry-run
+
+      - name: Dry-run Ansible playbook (pilot stage)
+        run: |
+          ansible-playbook ansible/roles/mdm_push/tasks/main.yml \
+            -i ansible/inventory/pilot.yml \
+            --extra-vars "mdm_platform=kandji dry_run=true pipeline_run_id=pr-${{ github.event.pull_request.number }}" \
+            --check
+
+      - name: Post validation summary
+        if: always()
+        run: |
+          python scripts/report_generator.py \
+            --run-id "pr-${{ github.event.pull_request.number }}" \
+            --stage pilot \
+            --platform kandji \
+            --dry-run

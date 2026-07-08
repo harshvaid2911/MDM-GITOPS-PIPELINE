@@ -1,0 +1,77 @@
+name: Deploy MDM Config
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'configs/**'
+      - 'ansible/**'
+
+  workflow_dispatch:
+    inputs:
+      rollout_stage:
+        description: 'Rollout stage'
+        required: true
+        default: 'pilot'
+        type: choice
+        options: [pilot, ring1, ring2, full]
+      mdm_platform:
+        description: 'MDM platform'
+        required: true
+        default: 'kandji'
+        type: choice
+        options: [kandji, jumpcloud]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    name: Deploy to ${{ inputs.mdm_platform || 'kandji' }} — ${{ inputs.rollout_stage || 'pilot' }}
+
+    environment:
+      name: ${{ inputs.rollout_stage || 'pilot' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install ansible requests python-dotenv
+
+      - name: Set run ID
+        id: run_id
+        run: echo "RUN_ID=run-$(date +%Y%m%d)-${{ github.run_number }}" >> $GITHUB_OUTPUT
+
+      - name: Check rollout gate
+        run: |
+          python scripts/rollout_gates.py \
+            --stage ${{ inputs.rollout_stage || 'pilot' }} \
+            --run-id ${{ steps.run_id.outputs.RUN_ID }}
+
+      - name: Push config to MDM
+        env:
+          KANDJI_API_TOKEN: ${{ secrets.KANDJI_API_TOKEN }}
+          JUMPCLOUD_API_KEY: ${{ secrets.JUMPCLOUD_API_KEY }}
+        run: |
+          ansible-playbook ansible/roles/mdm_push/tasks/main.yml \
+            -i ansible/inventory/${{ inputs.rollout_stage || 'pilot' }}.yml \
+            --extra-vars "mdm_platform=${{ inputs.mdm_platform || 'kandji' }} pipeline_run_id=${{ steps.run_id.outputs.RUN_ID }} dry_run=false"
+
+      - name: Generate deployment report
+        if: always()
+        run: |
+          python scripts/report_generator.py \
+            --run-id ${{ steps.run_id.outputs.RUN_ID }} \
+            --stage ${{ inputs.rollout_stage || 'pilot' }} \
+            --platform ${{ inputs.mdm_platform || 'kandji' }}
+
+      - name: Upload logs as artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deployment-logs-${{ steps.run_id.outputs.RUN_ID }}
+          path: logs/

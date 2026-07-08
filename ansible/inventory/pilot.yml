@@ -1,0 +1,22 @@
+---
+# Pilot ring — IT team devices only (~5% of fleet)
+# These are the first devices to receive any config change
+
+devices:
+  - device_id: "device-pilot-001"
+    hostname: "it-macbook-01"
+    platform: "macOS"
+    blueprint_id: "bp-filevault-enforcement-demo"
+    group_id: "grp-security-baseline-demo"
+
+  - device_id: "device-pilot-002"
+    hostname: "it-macbook-02"
+    platform: "macOS"
+    blueprint_id: "bp-filevault-enforcement-demo"
+    group_id: "grp-security-baseline-demo"
+
+  - device_id: "device-pilot-003"
+    hostname: "it-windows-01"
+    platform: "Windows"
+    blueprint_id: "bp-windows-baseline-demo"
+    group_id: "grp-security-baseline-demo"
